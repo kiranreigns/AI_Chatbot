@@ -84,16 +84,8 @@
 
       // Start a chat automatically when the page loads
       document.addEventListener("DOMContentLoaded", () => {
-        currentChatId = localStorage.getItem(STORAGE_KEY_CHAT_ID);
-        currentUserId = localStorage.getItem(STORAGE_KEY_USER_ID);
-
-        if (currentChatId && currentUserId) {
-          // Load existing chat
-          loadMessagesFromStorage();
-        } else {
-          // Start new chat
-          startNewChat();
-        }
+        loadMessagesFromStorage();
+        startNewChat();
       });
 
       function startNewChat() {
