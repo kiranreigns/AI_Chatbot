@@ -31,6 +31,7 @@ async def index(request: Request):
 
 @app.post("/api/create_chat")
 async def create_chat(request: Request):
+    chat_controller.ensure_user_session(request.session)
     return chat_controller.create_chat(request.session)
 
 

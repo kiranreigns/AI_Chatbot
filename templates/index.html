@@ -39,8 +39,8 @@
             placeholder="Type your message..."
           />
         </div>
-        <button onclick="sendMessage()">Send</button>
-        <button id="new-chat-btn" onclick="startNewChat()">New Chat</button>
+        <button id="send-btn" onclick="sendMessage()">Send</button>
+        <button id="new-chat-btn" onclick="startNewChat(true)">New Chat</button>
       </div>
     </div>
 
@@ -82,27 +82,41 @@
         localStorage.removeItem(STORAGE_KEY_MESSAGES);
       }
 
+      function setInputEnabled(enabled) {
+        messageInput.disabled = !enabled;
+        document.querySelector("#send-btn").disabled = !enabled;
+      }
+
       // Start a chat automatically when the page loads
       document.addEventListener("DOMContentLoaded", () => {
+        console.log("DOM loaded");
         loadMessagesFromStorage();
+        setInputEnabled(false);
         startNewChat();
       });
 
-      function startNewChat() {
+      function startNewChat(clearMessages = true) {
+        setInputEnabled(false);
+        console.log("calling /api/create_chat");
         fetch("/api/create_chat", {
           method: "POST",
         })
-          .then((response) => response.json())
-          .then((data) => {
-            currentChatId = data.chat_id;
-            currentUserId = data.user_id;
-            // Store chat IDs in local storage
-            localStorage.setItem(STORAGE_KEY_CHAT_ID, currentChatId);
-            localStorage.setItem(STORAGE_KEY_USER_ID, currentUserId);
-            messagesContainer.innerHTML = "";
-            clearMessagesFromStorage();
+          .then((response) => {
+            console.log("create_chat status:", response.status);
+            return response.json();
           })
-          .catch(() => {
+          .then((data) => {
+            console.log("create_chat data:", data);
+            currentChatId = data.chat_id;
+            localStorage.setItem(STORAGE_KEY_CHAT_ID, currentChatId);
+            if (clearMessages) {
+              messagesContainer.innerHTML = "";
+              clearMessagesFromStorage();
+            }
+            setInputEnabled(true);
+          })
+          .catch((err) => {
+            console.error("create_chat error:", err);
             alert("Error creating chat");
           });
       }
@@ -111,35 +125,36 @@
         const message = messageInput.value.trim();
         if (!message) return;
 
-        // Add user message
         appendMessage("user", message);
         messageInput.value = "";
-
-        // Show loading indicator
         const loadingId = showLoading();
 
-        // Send to server
+        console.log("sending message, chat_id:", currentChatId);
         fetch("/api/send_message", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            user_id: currentUserId,
             chat_id: currentChatId,
             message: message,
           }),
         })
-          .then((response) => response.json())
+          .then((response) => {
+            console.log("send_message status:", response.status);
+            return response.json();
+          })
           .then((data) => {
-            // Remove loading indicator
+            console.log("send_message data:", data);
             removeLoading(loadingId);
-            // Add assistant message
-            appendMessage("assistant", data.message);
-        })
-          .catch(() => {
+            if (data.error) {
+              appendMessage("assistant", `Error: ${data.error}`);
+            } else {
+              appendMessage("assistant", data.message);
+            }
+          })
+          .catch((err) => {
+            console.error("send_message error:", err);
             removeLoading(loadingId);
-            alert("Error sending message");
+            appendMessage("assistant", `Error: ${err.message}`);
           });
       }
 
